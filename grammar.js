@@ -44,10 +44,6 @@ const PREC = {
  * @return {SeqRule}
  *
  */
-function optionalCommaSep(rule) {
-  return sep1(rule, optional(','));
-}
-
 /**
  * Creates a rule to match one or more of the rules separated by a comma
  *
@@ -96,6 +92,7 @@ module.exports = grammar({
 
   inline: $ => [
     $.expression_statement,
+    $._expression_statement,
     $._statements,
     $._statement,
   ],
@@ -106,12 +103,17 @@ module.exports = grammar({
     // $._statement,
   ],
 
+  conflicts: $ => [
+    [$.block, $.table],
+    [$.block, $.table_slot],
+  ],
+
   word: $ => $.identifier,
 
   rules: {
     script: $ => optional($._statements),
 
-    _statements: $ => repeat1($._statement),
+    _statements: $ => prec.right(1, repeat1($._statement)),
 
     _statement: $ => choice(
       $.block,
@@ -125,6 +127,7 @@ module.exports = grammar({
       $.continue,
       $.return,
       $.yield,
+      $.resume_statement,
       $.local_declaration,
       $.var_statement,
       $.function_declaration,
@@ -137,19 +140,33 @@ module.exports = grammar({
     ),
 
     expression_statement: $ =>
-      prec.right(choice(
+      prec.dynamic(-1, prec.right(choice(
         seq(
-          $.expression,
+          $._expression_statement,
           optional(';'),
         ),
         ';',
-      )),
+      ))),
 
-    block: $ => seq(
+    _expression_statement: $ => prec.dynamic(1, choice(
+      $.assignment_expression,
+      $.update_expression,
+      $.delete_expression,
+      $.clone_expression,
+      $.call_expression,
+      $.unary_expression,
+      $.anonymous_function,
+      $.lambda_expression,
+      $.deref_expression,
+      $.index_expression,
+      $.parenthesized_expression,
+    )),
+
+    block: $ => prec.dynamic(1, seq(
       '{',
       repeat($._statement),
       '}',
-    ),
+    )),
 
     if_statement: $ => prec.right(1, seq(
       'if',
@@ -226,7 +243,7 @@ module.exports = grammar({
 
     return: $ => prec.right(seq(
       'return',
-      optional(choice($.expression, $.table)),
+      optional($.expression),
       // NOTE: Feels like it should be explicitly ';' but some files omit this
       optional(';'),
     )),
@@ -236,16 +253,15 @@ module.exports = grammar({
       optional($.expression),
       choice(';', '\n'),
     ),
-
-    resume_expression: $ => seq(
-      'resume',
-      $.expression,
-    ),
+    resume_statement: $ => prec.right(seq(
+      alias(seq('resume', $.expression), $.resume_expression),
+      optional(';'),
+    )),
 
     local_declaration: $ => prec.left(seq('local', $._initz, optional(';'))),
     _initz: $ => prec.right(seq(
       $.identifier,
-      optional(seq(choice('=', '<-'), choice($.expression, $.table))),
+      optional(seq(choice('=', '<-'), $.expression)),
       optional(seq(',', $._initz)),
     )),
 
@@ -281,7 +297,7 @@ module.exports = grammar({
     member_declaration: $ => seq(
       optional($.attribute_declaration),
       choice(
-        seq(optional('static'), $.identifier, '=', choice($.expression, $.table), optional(';')),
+        seq(optional('static'), $.identifier, '=', $.expression, optional(';')),
         seq('[', $.expression, ']', '=', $.expression, optional(';')),
         $.function_declaration,
         seq('constructor', '(', optional($.parameters), ')', $._statement),
@@ -352,18 +368,17 @@ module.exports = grammar({
       '/>',
     ),
 
-    expression: $ => choice(
-      // $.table,
+    expression: $ => prec.right(1, choice(
+      $.table,
       $.delete_expression,
       $.clone_expression,
       $.array,
       $.assignment_expression,
       $.update_expression,
-      $.resume_expression,
       $.primary_expression,
-    ),
+    )),
 
-    primary_expression: $ => prec.right(choice(
+    primary_expression: $ => prec.right(1, choice(
       $.unary_expression,
       $.binary_expression,
       $.ternary_expression,
@@ -387,13 +402,11 @@ module.exports = grammar({
     unary_expression: $ => prec.left(PREC.UNARY, choice(
       seq(
         field('operator', choice('-', '~', '!', 'typeof', '++', '--')),
-        field('operand', choice($.expression, $.table)),
-        optional(';'),
+        field('operand', $.expression),
       ),
       seq(
         field('operand', $.expression),
         field('operator', choice('++', '--')),
-        optional(';'),
       ),
     )),
 
@@ -429,7 +442,6 @@ module.exports = grammar({
           // @ts-ignore
           field('operator', operator),
           field('right', $.expression),
-          optional(';'),
         ));
       }));
     },
@@ -437,15 +449,15 @@ module.exports = grammar({
     ternary_expression: $ => prec.right(PREC.TERNARY, seq(
       field('condition', $.expression),
       '?',
-      field('consequence', choice($.expression, $.table)),
+      field('consequence', $.expression),
       ':',
-      field('alternative', choice($.expression, $.table)),
+      field('alternative', $.expression),
     )),
 
     assignment_expression: $ => prec.right(PREC.ASSIGN, seq(
       field('left', $.expression),
       field('operator', '='),
-      field('right', choice($.expression, $.table)),
+      field('right', $.expression),
     )),
 
     update_expression: $ => prec.right(PREC.ASSIGN, seq(
@@ -458,23 +470,25 @@ module.exports = grammar({
         '/=',
         '%=',
       )),
-      field('right', choice($.expression, $.table)),
+      field('right', $.expression),
     )),
 
-    table: $ => prec.right(seq(
+    table: $ => prec.dynamic(2, prec.right(seq(
       '{',
-      optional($.table_slots),
+      optional(seq(
+        choice($.assignment_expression, $.table_slot),
+        repeat(seq(
+          optional(','),
+          choice($.assignment_expression, $.table_slot),
+        )),
+        optional(','),
+      )),
       '}',
       optional(seq('.', $.expression)),
-    )),
-    table_slots: $ => seq(
-      optionalCommaSep($.table_slot),
-      optional(','),
-    ),
+    ))),
     table_slot: $ => choice(
-      seq($.identifier, '=', choice($.expression, $.table)),
-      seq('[', $.expression, ']', '=', choice($.expression, $.table)),
-      seq($.expression, ':', choice($.expression, $.table)),
+      seq('[', $.expression, ']', '=', $.expression),
+      seq($.expression, ':', $.expression),
       $.function_declaration,
     ),
 
@@ -513,16 +527,13 @@ module.exports = grammar({
       ')',
     )),
 
-    call_args: $ => commaSep1(choice(
-      $.expression,
-      $.table,
-    )),
+    call_args: $ => commaSep1($.expression),
     anonymous_function: $ => seq(
       'function',
       '(',
       optional($.parameters),
       ')',
-      $._statement,
+      $.block, // Avoids ambiguity with table
     ),
 
     lambda_expression: $ => seq(
