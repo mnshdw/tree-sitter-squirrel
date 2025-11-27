@@ -66,6 +66,24 @@ function commaSep(rule) {
 }
 
 /**
+ * Creates a rule to match one or more of the rules optionally separated by a comma
+ * @param {Rule} rule
+ * @return {SeqRule}
+ */
+function optionalCommaSep1(rule) {
+  return seq(rule, repeat(seq(optional(','), rule)));
+}
+
+/**
+ * Creates a rule to match zero or more of the rules optionally separated by a comma
+ * @param {Rule} rule
+ * @return {ChoiceRule}
+ */
+function optionalCommaSep(rule) {
+  return optional(seq(optionalCommaSep1(rule), optional(',')));
+}
+
+/**
 * Creates a rule to match one or more of the rules separated by the separator
 *
 * @param {Rule} rule
@@ -475,14 +493,7 @@ module.exports = grammar({
 
     table: $ => prec.dynamic(2, prec.right(seq(
       '{',
-      optional(seq(
-        choice($.assignment_expression, $.table_slot),
-        repeat(seq(
-          optional(','),
-          choice($.assignment_expression, $.table_slot),
-        )),
-        optional(','),
-      )),
+      optionalCommaSep(choice($.assignment_expression, $.table_slot)),
       '}',
       optional(seq('.', $.expression)),
     ))),
