@@ -220,9 +220,11 @@ module.exports = grammar({
       $._statement,
     ),
 
-    break: _ => seq('break', ';'),
+    // NOTE: Squirrel treats a newline as a statement terminator, so the ';' is
+    // optional here just like it is for 'return'.
+    break: _ => prec.right(seq('break', optional(';'))),
 
-    continue: _ => seq('continue', ';'),
+    continue: _ => prec.right(seq('continue', optional(';'))),
 
     return: $ => prec.right(seq(
       'return',
@@ -231,11 +233,11 @@ module.exports = grammar({
       optional(';'),
     )),
 
-    yield: $ => seq(
+    yield: $ => prec.right(seq(
       'yield',
       optional($.expression),
-      choice(';', '\n'),
-    ),
+      optional(';'),
+    )),
 
     resume_expression: $ => seq(
       'resume',
@@ -335,7 +337,9 @@ module.exports = grammar({
       $.identifier,
       optional($.attribute_declaration),
       '{',
-      commaSep1(seq($.identifier, optional(seq('=', $.const_value)))),
+      // The separating ',' is optional in Squirrel, including after the last
+      // entry, so entries can simply be listed one per line.
+      repeat1(seq($.identifier, optional(seq('=', $.const_value)), optional(','))),
       '}',
       optional(';'),
     )),
@@ -567,8 +571,9 @@ module.exports = grammar({
     // FloatLiteral ::= [0-9]+ '.' [0-9]+
     // FloatLiteral ::= [0-9]+ '.' 'e'|'E' '+'|'-' [0-9]+
     float: _ => token(choice(
-      /-?[0-9]+\.[0-9]+/,
-      /[0-9]+\.[eE][+-]?[0-9]+/,
+      // The exponent is optional, and a digit before it is not: 1.0e9, 1.5, 1.e9, 1e9
+      /-?[0-9]+\.[0-9]+([eE][+-]?[0-9]+)?/,
+      /-?[0-9]+\.?[eE][+-]?[0-9]+/,
     )),
 
     string: $ => seq(
