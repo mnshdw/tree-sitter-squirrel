@@ -108,6 +108,16 @@ module.exports = grammar({
 
   word: $ => $.identifier,
 
+  conflicts: $ => [
+    // A `{...}` lambda body is ambiguous between a statement block
+    // (`@(a) { return a; }`) and a table literal (`@(a) { X = a }`).
+    // GLR resolves it by which interpretation actually parses.
+    [$.block, $.table],
+    // Both a block statement and a table slot can be a bare
+    // `function foo() {}`, so `{...}` starting that way stays ambiguous.
+    [$.block, $.table_slot],
+  ],
+
   rules: {
     script: $ => optional($._statements),
 
@@ -534,7 +544,7 @@ module.exports = grammar({
       '(',
       optional($.parameters),
       ')',
-      choice($.block, $.expression),
+      choice($.block, $.table, $.expression),
     ),
 
     parenthesized_expression: $ => prec(PREC.PAREN, seq(

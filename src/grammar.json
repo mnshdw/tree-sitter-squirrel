@@ -3323,6 +3323,10 @@
             },
             {
               "type": "SYMBOL",
+              "name": "table"
+            },
+            {
+              "type": "SYMBOL",
               "name": "expression"
             }
           ]
@@ -3732,7 +3736,16 @@
       "value": "\\s"
     }
   ],
-  "conflicts": [],
+  "conflicts": [
+    [
+      "block",
+      "table"
+    ],
+    [
+      "block",
+      "table_slot"
+    ]
+  ],
   "precedences": [],
   "externals": [
     {

@@ -1758,6 +1758,10 @@
         {
           "type": "parameters",
           "named": true
+        },
+        {
+          "type": "table",
+          "named": true
         }
       ]
     }
