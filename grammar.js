@@ -254,7 +254,15 @@ module.exports = grammar({
       $.expression,
     ),
 
-    local_declaration: $ => prec.left(seq('local', $._initz, optional(';'))),
+    local_declaration: $ => prec.left(seq(
+      'local',
+      choice(
+        $.function_declaration,
+        $.class_declaration,
+        $._initz,
+      ),
+      optional(';'),
+    )),
     _initz: $ => prec.right(seq(
       $.identifier,
       optional(seq(choice('=', '<-'), choice($.expression, $.table))),

@@ -1775,7 +1775,15 @@
       "required": true,
       "types": [
         {
+          "type": "class_declaration",
+          "named": true
+        },
+        {
           "type": "expression",
+          "named": true
+        },
+        {
+          "type": "function_declaration",
           "named": true
         },
         {

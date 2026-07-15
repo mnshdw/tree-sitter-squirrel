@@ -698,8 +698,21 @@
             "value": "local"
           },
           {
-            "type": "SYMBOL",
-            "name": "_initz"
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "function_declaration"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "class_declaration"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "_initz"
+              }
+            ]
           },
           {
             "type": "CHOICE",
