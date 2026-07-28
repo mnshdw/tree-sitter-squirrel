@@ -901,8 +901,17 @@
                       "value": "="
                     },
                     {
-                      "type": "SYMBOL",
-                      "name": "const_value"
+                      "type": "CHOICE",
+                      "members": [
+                        {
+                          "type": "SYMBOL",
+                          "name": "expression"
+                        },
+                        {
+                          "type": "SYMBOL",
+                          "name": "table"
+                        }
+                      ]
                     }
                   ]
                 },

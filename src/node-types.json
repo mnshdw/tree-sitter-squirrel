@@ -1913,11 +1913,15 @@
       "required": false,
       "types": [
         {
-          "type": "const_value",
+          "type": "expression",
           "named": true
         },
         {
           "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "table",
           "named": true
         }
       ]

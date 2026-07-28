@@ -282,7 +282,7 @@ module.exports = grammar({
     parameter: $ => choice(
       seq(
         $.identifier,
-        optional(seq('=', $.const_value)),
+        optional(seq('=', choice($.expression, $.table))),
       ),
       '...',
     ),
